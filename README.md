@@ -1,10 +1,10 @@
-# SmartOrder - Assignment giai đoạn 2
+# SmartOrder - ASM giai đoạn 2
 
-Ứng dụng tiếp nối module 1: trưng bày sản phẩm, quản lý đơn hàng trên FastAPI và SQLAlchemy; Logistic Regression phân loại `High/Medium/Low` từ mô tả bằng TF-IDF; BackgroundTasks dùng OpenAI bất đồng bộ để soạn email cho đơn `High` và lưu kết quả/lỗi vào `order_logs`. Tập mẫu có các mô tả tổng hợp lặp lại, nên bước chia train/test gom các mô tả giống nhau để tránh rò rỉ giữa hai tập.
+Ứng dụng FastAPI quản lý đơn hàng, có tìm kiếm/lọc, đăng nhập và đặt lại mật khẩu qua Supabase Auth, dashboard biểu đồ, cùng mô hình TF-IDF + Logistic Regression để dự đoán mức ưu tiên và gợi ý xử lý đơn.
 
 ## Chạy local
 
-1. Dùng Python 3.11 trở lên, mở terminal tại thư mục này và chạy:
+1. Dùng Python 3.11 trở lên, mở terminal tại thư mục project:
 
    ```powershell
    python -m venv .venv
@@ -13,29 +13,55 @@
    Copy-Item .env.example .env
    ```
 
-2. Sửa `.env`, đặt `API_KEY` của riêng bạn. Có thể để trống `OPENAI_API_KEY` khi chỉ chạy quản lý đơn hàng; email sẽ ghi trạng thái lỗi cấu hình vào log.
-3. Train model: `python train_model.py`
-4. Nạp dữ liệu mẫu vào SQLite: `python seed_data.py`
-5. Chạy web: `python -m uvicorn main:app --reload`
-6. Mở `http://127.0.0.1:8000`; `/api/health` cho biết model, database và OpenAI đã sẵn sàng chưa.
+2. Tạo project Supabase. Trong Authentication, bật Email provider và tạo tài khoản đăng nhập cho người dùng. Ứng dụng không có public sign-up; tài khoản được quản lý trong Supabase.
+3. Điền `.env` với `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY` và `SUPABASE_AUTH_REDIRECT_URL`. Thêm URL reset (`http://127.0.0.1:8000/reset-password`) vào Supabase Auth → URL Configuration → Redirect URLs. Không dùng `service_role` key trong ứng dụng.
+4. Nạp dữ liệu mẫu: `python seed_data.py`.
+5. Chạy ứng dụng:
 
-Các thao tác tạo/cập nhật/xóa và xem email log yêu cầu `X-API-Key`. Giao diện sẽ hỏi API key khi thực hiện thao tác đó.
+   ```powershell
+   python -m uvicorn main:app --reload
+   ```
+
+6. Mở `http://127.0.0.1:8000`. Endpoint `/api/health` báo trạng thái database, model, email và cấu hình Supabase Auth.
+
+## Kiểm thử
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+## Chức năng
+
+- Xem sản phẩm và đơn hàng; tìm theo mã đơn/tên khách, lọc theo mức ưu tiên, trạng thái, sản phẩm và khoảng ngày; phân trang.
+- Đăng nhập bằng Supabase Auth, đăng xuất, gửi email đặt lại mật khẩu và cập nhật mật khẩu theo liên kết khôi phục.
+- Xem thống kê tổng đơn/doanh thu và biểu đồ mức ưu tiên, trạng thái, doanh thu theo tháng; có thể lọc thống kê theo ngày.
+- Dự đoán High/Medium/Low khi tạo đơn hoặc thử trực tiếp trên trang; hiển thị độ tin cậy và gợi ý xử lý.
+- Xem độ chính xác, precision, recall và F1 trên tập test. Các mô tả trùng lặp được gom vào cùng một split để giảm rò rỉ dữ liệu.
+- Tạo, cập nhật, xóa đơn và xem email log. Đơn High được soạn email nền qua OpenAI nếu cấu hình `OPENAI_API_KEY`; ứng dụng chỉ lưu bản nháp/log, không tự gửi email thật.
 
 ## Triển khai Vercel + Supabase
 
-1. Tạo project Supabase và lấy **Session pooler** connection string (port `6543`). Đặt `DATABASE_URL` trong Vercel; dùng URL dạng `postgresql://...` với `sslmode=require`, không đưa chuỗi này vào mã nguồn.
-2. Đẩy toàn bộ thư mục `asmGD02thaychan` lên repository Git của bạn, gồm `priority_model.pkl` sau khi chạy `python train_model.py`.
-3. Import repository vào Vercel, chọn Python project, đặt Root Directory là `asmGD02thaychan`.
-4. Trong Vercel → Settings → Environment Variables, cấu hình `DATABASE_URL`, `API_KEY` (chuỗi ngẫu nhiên dài), `OPENAI_API_KEY`; có thể đặt thêm `OPENAI_MODEL=gpt-4o-mini`.
-5. Deploy. Schema được tạo tự động khi ứng dụng khởi động. Nạp dữ liệu mẫu **một lần** bằng cách chạy `python seed_data.py` với `DATABASE_URL` của Supabase trong môi trường tin cậy; không chạy script này trên mỗi request.
-6. Kiểm tra `/api/health` và mở đường dẫn `.vercel.app`.
+1. Push riêng thư mục project này lên một repository GitHub mới. Đặt Root Directory của Vercel tại thư mục chứa `vercel.json`.
+2. Tạo Supabase project và cấu hình `DATABASE_URL` bằng connection string PostgreSQL, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_AUTH_REDIRECT_URL`, và `OPENAI_API_KEY` nếu cần soạn email.
+3. Trong Supabase Auth → URL Configuration, đặt Site URL là URL production của ứng dụng và cho phép URL `https://<domain>/reset-password`.
+4. Nạp dữ liệu mẫu một lần bằng `python seed_data.py` với `DATABASE_URL` production trong môi trường tin cậy. Không chạy seed script trên mỗi request.
+5. Deploy trên Vercel, kiểm tra `/api/health`, trang đăng nhập và luồng khôi phục mật khẩu. Vercel/Supabase cần tài khoản và secrets do chủ tài khoản cấu hình; không commit `.env`, connection string hoặc service-role key.
 
-Không commit `.env`, API key hoặc connection string. Vercel/Supabase cần tài khoản và khóa do chủ tài khoản cung cấp; các bước trên giúp triển khai mà không nhúng bí mật vào mã.
+Vercel filesystem không phù hợp để lưu dữ liệu lâu dài; dùng PostgreSQL/Supabase thay vì SQLite trên production.
 
 ## API chính
 
-- `GET /api/products`, `GET /api/orders`: đọc sản phẩm/đơn hàng; lọc đơn theo `priority`, tìm theo mã hoặc tên khách.
-- `POST /api/orders`: truyền `customer_name`, `product_id`, `quantity` và ghi chú tùy chọn `product_description`; hệ thống tự dự đoán priority.
-- `PUT /api/orders/{order_id}/status`, `DELETE /api/orders/{order_id}`.
-- `GET /api/orders/{order_id}/logs`: xem bản nháp email hoặc lỗi OpenAI.
-- Các thao tác ghi và xem log cần header `X-API-Key`.
+| Method | Đường dẫn | Chức năng |
+|---|---|---|
+| GET | `/api/health` | Trạng thái dịch vụ |
+| POST | `/api/auth/login` | Đăng nhập |
+| POST | `/api/auth/forgot-password` | Gửi email khôi phục |
+| PUT | `/api/auth/password` | Cập nhật mật khẩu bằng recovery token |
+| GET | `/api/products` | Danh sách sản phẩm |
+| GET | `/api/orders` | Danh sách đơn và bộ lọc |
+| GET | `/api/stats` | Số liệu thống kê |
+| GET | `/api/model/evaluation` | Metrics tập test |
+| POST | `/api/model/predict` | Dự đoán và gợi ý |
+| POST/PUT/DELETE | `/api/orders...` | Quản lý đơn hàng |
+
+Các endpoint đơn hàng, thống kê và model yêu cầu phiên đăng nhập hợp lệ.

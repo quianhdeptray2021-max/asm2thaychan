@@ -1,75 +1,44 @@
-# ASM2 - Các chức năng đã thực hiện
+# ASM2 - Chức năng SmartOrder
 
-Tài liệu này tóm tắt các phần hiện có trong project ASM2 để xem lại và giới thiệu bài.
+## Yêu cầu và chức năng
 
-## Tổng quan
-
-- **13 chức năng chính** trong ứng dụng.
-- **8 API endpoints**.
-- **5 bảng cơ sở dữ liệu** có liên kết.
-- Backend: FastAPI và SQLAlchemy.
-- Giao diện: HTML, CSS và JavaScript.
-- Mô hình phân loại: TF-IDF kết hợp Logistic Regression.
-
-## 13 chức năng chính
-
-1. **Hiển thị sản phẩm**: xem tên, loại, giá, mô tả và hình ảnh.
-2. **Tạo đơn hàng**: chọn sản phẩm, nhập số lượng, tên khách hàng và ghi chú.
-3. **Quản lý thông tin khách hàng khi đặt hàng**: tìm khách theo tên; nếu chưa có thì tạo khách hàng mới.
-4. **Tính tổng tiền đơn hàng** từ giá sản phẩm và số lượng.
-5. **Tự động phân loại mức ưu tiên** High, Medium hoặc Low từ tên sản phẩm và mô tả đơn hàng bằng mô hình ML.
-6. **Xem danh sách đơn hàng** với mã đơn, khách hàng, sản phẩm, tổng tiền, mức ưu tiên và trạng thái.
-7. **Tìm kiếm đơn hàng** theo mã đơn hoặc tên khách hàng.
-8. **Lọc đơn hàng** theo High, Medium, Low hoặc xem tất cả.
-9. **Phân trang danh sách đơn hàng**.
-10. **Cập nhật trạng thái đơn hàng**: Pending, Processing, Completed hoặc Cancelled.
-11. **Xóa đơn hàng**.
-12. **Soạn email nền cho đơn High và xem email log**: lưu nội dung email thành công hoặc lý do thất bại, ví dụ chưa cấu hình OpenAI.
-13. **Bảo vệ thao tác và kiểm tra tình trạng hệ thống**: API key bắt buộc cho tạo/cập nhật/xóa đơn và xem email log; health endpoint báo cáo trạng thái database, model và cấu hình.
+- **Xem thông tin:** sản phẩm và đơn hàng; chi tiết khách, sản phẩm, giá, ngày đặt, mức ưu tiên và trạng thái.
+- **Tìm kiếm/lọc:** tìm theo mã đơn hoặc tên khách; lọc mức ưu tiên, trạng thái, sản phẩm và khoảng ngày; có phân trang.
+- **Đăng nhập/quên mật khẩu:** Supabase Auth xử lý đăng nhập, xác thực phiên, làm mới token và gửi email khôi phục. Không lưu mật khẩu trong database ứng dụng; tài khoản được tạo/quản lý trong Supabase.
+- **Thống kê/biểu đồ:** tổng số đơn, doanh thu, phân bố mức ưu tiên/trạng thái và doanh thu theo tháng; lọc ngày cho thống kê.
+- **Dự đoán/đánh giá/gợi ý:** TF-IDF + Logistic Regression dự đoán High/Medium/Low; giao diện hiển thị độ tin cậy, gợi ý thao tác và metrics trên tập test.
+- **Triển khai online:** cấu hình Vercel và PostgreSQL/Supabase theo README; email khôi phục mật khẩu cần cho phép URL callback production trong Supabase Auth.
 
 ## Mô hình học máy
 
-- Dữ liệu huấn luyện đọc từ `orders_dataset.csv`.
-- Pipeline gồm `TfidfVectorizer` và `LogisticRegression`.
-- Chương trình train in accuracy và classification report, sau đó lưu mô hình vào `priority_model.pkl`.
-- Các mô tả đơn hàng lặp lại được gom cùng nhóm khi chia train/test để hạn chế rò rỉ dữ liệu.
-- Khi tạo đơn, backend dùng mô tả sản phẩm và ghi chú đơn hàng để dự đoán mức ưu tiên.
+- Dữ liệu huấn luyện: `orders_dataset.csv`.
+- Pipeline: `TfidfVectorizer` và `LogisticRegression`.
+- Đánh giá: Accuracy, precision, recall và F1 trên split `StratifiedGroupKFold`; các mô tả giống nhau được giữ cùng một nhóm để hạn chế rò rỉ.
+- Khi tạo đơn, mô hình dùng tên sản phẩm kết hợp mô tả/ghi chú. Ứng dụng trả về nhãn dự đoán, xác suất theo từng lớp và gợi ý xử lý theo mức ưu tiên.
+- Accuracy từng đo được trên tập test mẫu là **100% (240 mẫu)**. Đây là kết quả trên dữ liệu tổng hợp, không đảm bảo độ chính xác tương tự dữ liệu thực tế.
 
-## Các bảng cơ sở dữ liệu
+## Database
 
-| Bảng | Dữ liệu chính |
-|---|---|
-| `customers` | Mã khách, tên, số điện thoại, địa chỉ |
-| `products` | Mã sản phẩm, tên, danh mục, giá, mô tả, URL hình ảnh |
-| `orders` | Mã đơn, khách hàng, tổng tiền, ngày đặt, trạng thái, mức ưu tiên, mô tả |
-| `order_items` | Sản phẩm trong đơn, số lượng và giá tại thời điểm đặt |
-| `order_logs` | Đơn liên quan, loại sự kiện, trạng thái, nội dung và thời gian ghi log |
+Ứng dụng dùng 5 bảng SQLAlchemy: `customers`, `products`, `orders`, `order_items` và `order_logs`. Tài khoản đăng nhập được quản lý riêng bởi Supabase Auth.
 
-Liên kết chính: một khách hàng có thể có nhiều đơn; một đơn có các dòng chi tiết trong `order_items`; mỗi dòng chi tiết tham chiếu sản phẩm; `order_logs` lưu các sự kiện email của đơn.
-
-## API endpoints
+## API chính
 
 | Method | Đường dẫn | Chức năng |
 |---|---|---|
-| GET | `/` | Trả về giao diện web |
+| GET | `/` | Giao diện đăng nhập và ứng dụng |
+| GET | `/forgot-password`, `/reset-password` | Trang khôi phục/cập nhật mật khẩu |
+| POST | `/api/auth/login` | Đăng nhập qua Supabase Auth |
+| POST | `/api/auth/forgot-password` | Gửi email khôi phục |
+| PUT | `/api/auth/password` | Cập nhật mật khẩu bằng recovery token |
 | GET | `/api/health` | Kiểm tra database, model và cấu hình |
 | GET | `/api/products` | Lấy danh sách sản phẩm |
-| GET | `/api/orders` | Lấy danh sách đơn; hỗ trợ tìm kiếm, lọc và phân trang |
-| POST | `/api/orders` | Tạo đơn và dự đoán mức ưu tiên |
-| PUT | `/api/orders/{order_id}/status` | Cập nhật trạng thái đơn |
-| GET | `/api/orders/{order_id}/logs` | Xem email log của đơn |
+| GET | `/api/orders` | Tìm, lọc và phân trang đơn hàng |
+| GET | `/api/stats` | Thống kê theo khoảng ngày |
+| GET | `/api/model/evaluation` | Metrics đánh giá mô hình |
+| POST | `/api/model/predict` | Dự đoán ưu tiên và gợi ý |
+| POST | `/api/orders` | Tạo đơn và dự đoán ưu tiên |
+| PUT | `/api/orders/{order_id}/status` | Cập nhật trạng thái |
+| GET | `/api/orders/{order_id}/logs` | Xem log soạn email |
 | DELETE | `/api/orders/{order_id}` | Xóa đơn |
 
-## Dữ liệu mẫu
-
-Lệnh `python seed_data.py` đọc dữ liệu từ CSV và nạp dữ liệu mẫu. Trong lần kiểm tra gần đây, script nạp **12 khách hàng, 8 sản phẩm và 1.200 đơn hàng** vào database tạm.
-
-## Trạng thái kiểm thử
-
-Đã kiểm tra trên database SQLite tạm: khởi động ứng dụng, trang chính, model, sản phẩm, danh sách đơn, tạo đơn, dự đoán ưu tiên, tìm kiếm, lọc, phân trang, cập nhật trạng thái, xóa đơn, API key và email log khi thiếu OpenAI key đều hoạt động theo mong đợi.
-
-Chưa kiểm tra gửi email thật qua OpenAI và chưa deploy lên Vercel. Project đã có `vercel.json` và hướng dẫn deploy trong `README.md`; việc kết nối tài khoản, cấu hình secrets và deploy vẫn cần thực hiện.
-
-## Giới thiệu ngắn khi báo cáo
-
-> ASM2 của em là ứng dụng SmartOrder quản lý sản phẩm và đơn hàng. Ứng dụng có 13 chức năng chính, gồm tạo và quản lý đơn, tìm kiếm, lọc, phân trang, phân loại ưu tiên bằng TF-IDF và Logistic Regression, cùng với soạn email nền cho đơn ưu tiên cao. Database gồm 5 bảng có liên kết: customers, products, orders, order_items và order_logs. Backend viết bằng FastAPI, giao diện HTML/CSS/JavaScript; các thao tác thay đổi dữ liệu được bảo vệ bằng API key.
+Các API quản lý đơn, thống kê và model yêu cầu phiên đăng nhập hợp lệ. Không commit `.env` hay thông tin kết nối.

@@ -8,11 +8,37 @@
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
+  <section class="auth-container" id="loginScreen">
+    <div class="auth-card">
+      <div class="logo">📦 SmartOrder</div>
+      <h1>Đăng nhập</h1>
+      <p>Đăng nhập để quản lý đơn hàng và xem thống kê.</p>
+      <form id="loginForm">
+        <div class="form-group">
+          <label for="loginEmail">Email</label>
+          <input id="loginEmail" type="email" autocomplete="username" required>
+        </div>
+        <div class="form-group">
+          <label for="loginPassword">Mật khẩu</label>
+          <input id="loginPassword" type="password" autocomplete="current-password" required>
+        </div>
+        <p id="loginMessage" class="auth-message" role="status"></p>
+        <button type="submit" class="btn-buy">Đăng nhập</button>
+      </form>
+      <a href="/forgot-password">Quên mật khẩu?</a>
+    </div>
+  </section>
+
+  <div id="appShell" hidden>
   <header>
     <div class="logo">📦 SmartOrder</div>
     <nav>
+      <a href="#analytics">Thống kê</a>
       <a href="#showcase">Sản phẩm</a>
       <a href="#orders">Đơn hàng</a>
+      <a href="#modelEvaluation">Mô hình AI</a>
+      <span id="currentUser" class="user-label"></span>
+      <button id="logoutButton" class="btn-cancel">Đăng xuất</button>
     </nav>
   </header>
 
@@ -23,9 +49,58 @@
 
   <main class="container">
     <div id="notice" class="notice" role="status"></div>
+    <section id="analytics">
+      <h2 class="section-title">Thống kê đơn hàng</h2>
+      <div class="controls">
+        <label>Từ ngày <input type="date" id="statsStartDate"></label>
+        <label>Đến ngày <input type="date" id="statsEndDate"></label>
+        <button class="btn-buy compact-button" id="applyStatsFilter">Lọc thống kê</button>
+      </div>
+      <div class="stat-grid">
+        <article class="stat-card"><span>Tổng đơn hàng</span><strong id="totalOrders">—</strong></article>
+        <article class="stat-card"><span>Doanh thu</span><strong id="totalRevenue">—</strong></article>
+      </div>
+      <div class="chart-grid">
+        <article class="chart-card"><h3>Đơn hàng theo mức ưu tiên</h3><canvas id="priorityChart"></canvas></article>
+        <article class="chart-card"><h3>Đơn hàng theo trạng thái</h3><canvas id="statusChart"></canvas></article>
+        <article class="chart-card chart-wide"><h3>Doanh thu theo tháng</h3><canvas id="revenueChart"></canvas></article>
+      </div>
+    </section>
+
     <section id="showcase">
       <h2 class="section-title">Sản phẩm</h2>
       <div class="product-grid" id="productGrid"></div>
+    </section>
+
+    <section id="modelEvaluation">
+      <h2 class="section-title">Đánh giá và gợi ý từ mô hình ML</h2>
+      <p class="form-note">Độ chính xác được tính trên tập test nhóm theo mô tả để hạn chế rò rỉ dữ liệu; dữ liệu mẫu tổng hợp không đảm bảo kết quả tương tự dữ liệu thực tế.</p>
+      <div class="stat-grid">
+        <article class="stat-card"><span>Độ chính xác tập test</span><strong id="modelAccuracy">—</strong></article>
+        <article class="stat-card"><span>Số mẫu test</span><strong id="modelTestSamples">—</strong></article>
+      </div>
+      <article class="chart-card model-chart"><h3>Precision / Recall / F1 theo lớp</h3><canvas id="modelMetricsChart"></canvas></article>
+      <div class="table-container metrics-table">
+        <table>
+          <thead><tr><th>Mức ưu tiên</th><th>Precision</th><th>Recall</th><th>F1</th><th>Số mẫu</th></tr></thead>
+          <tbody id="modelMetricsBody"></tbody>
+        </table>
+      </div>
+      <article class="chart-card prediction-card">
+        <h3>Thử dự đoán và nhận gợi ý</h3>
+        <form id="predictionForm">
+          <div class="form-group">
+            <label for="predictionProduct">Sản phẩm</label>
+            <select id="predictionProduct" required></select>
+          </div>
+          <div class="form-group">
+            <label for="predictionDescription">Mô tả / ghi chú đơn hàng</label>
+            <textarea id="predictionDescription" rows="3" maxlength="1000" placeholder="Ví dụ: cần giao gấp, hàng dễ vỡ"></textarea>
+          </div>
+          <button type="submit" class="btn-buy compact-button">Dự đoán</button>
+        </form>
+        <div id="predictionResult" class="prediction-result" role="status"></div>
+      </article>
     </section>
 
     <section id="orders">
@@ -34,8 +109,7 @@
         <div class="search-box">
           <input type="search" id="searchInput" placeholder="Tìm mã đơn hoặc tên khách hàng">
         </div>
-        <label>
-          Mức ưu tiên:
+        <label>Mức ưu tiên:
           <select id="priorityFilter">
             <option value="All">Tất cả</option>
             <option value="High">High</option>
@@ -43,6 +117,20 @@
             <option value="Low">Low</option>
           </select>
         </label>
+        <label>Trạng thái:
+          <select id="statusFilter">
+            <option value="All">Tất cả</option>
+            <option value="Pending">Pending</option>
+            <option value="Processing">Processing</option>
+            <option value="Completed">Completed</option>
+            <option value="Cancelled">Cancelled</option>
+          </select>
+        </label>
+        <label>Sản phẩm:
+          <select id="productFilter"><option value="">Tất cả</option></select>
+        </label>
+        <label>Từ ngày <input type="date" id="orderStartDate"></label>
+        <label>Đến ngày <input type="date" id="orderEndDate"></label>
       </div>
       <div class="table-container">
         <table>
@@ -51,6 +139,7 @@
               <th>Mã đơn</th>
               <th>Khách hàng</th>
               <th>Sản phẩm / mô tả</th>
+              <th>Ngày đặt</th>
               <th>Tổng tiền</th>
               <th>Ưu tiên (AI)</th>
               <th>Trạng thái</th>
@@ -113,30 +202,98 @@
       </div>
     </div>
   </div>
+  </div>
 
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
   <script>
     const state = { page: 1, totalPages: 1 };
     const statuses = ["Pending", "Processing", "Completed", "Cancelled"];
     const notice = document.getElementById("notice");
+    const charts = {};
+
+    function accessToken() {
+      return sessionStorage.getItem("smartorder_access_token");
+    }
+
+    function saveSession(session) {
+      sessionStorage.setItem("smartorder_access_token", session.access_token);
+      sessionStorage.setItem("smartorder_refresh_token", session.refresh_token);
+      sessionStorage.setItem("smartorder_email", session.user?.email || "");
+    }
+
+    function clearSession() {
+      sessionStorage.removeItem("smartorder_access_token");
+      sessionStorage.removeItem("smartorder_refresh_token");
+      sessionStorage.removeItem("smartorder_email");
+    }
+
+    function showLogin(message = "") {
+      document.getElementById("loginScreen").hidden = false;
+      document.getElementById("appShell").hidden = true;
+      document.getElementById("loginMessage").textContent = message;
+    }
+
+    function showApplication() {
+      document.getElementById("loginScreen").hidden = true;
+      document.getElementById("appShell").hidden = false;
+      document.getElementById("currentUser").textContent =
+        sessionStorage.getItem("smartorder_email") || "";
+      loadProducts();
+      loadOrders();
+      loadStats();
+      loadModelEvaluation();
+    }
 
     function showNotice(message, isError = false) {
       notice.textContent = message;
       notice.className = message ? `notice ${isError ? "notice-error" : "notice-success"}` : "notice";
     }
 
-    async function api(url, options = {}, needsKey = false) {
+    async function api(url, options = {}, canRefresh = true) {
       const headers = { ...(options.headers || {}) };
       if (options.body) headers["Content-Type"] = "application/json";
-      if (needsKey) {
-        const key = window.prompt("Nhập API Key đã cấu hình trong môi trường ứng dụng:");
-        if (key === null) return null;
-        if (!key.trim()) throw new Error("API Key không được để trống.");
-        headers["X-API-Key"] = key.trim();
-      }
+      if (accessToken()) headers.Authorization = `Bearer ${accessToken()}`;
       const response = await fetch(url, { ...options, headers });
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
+      if (
+        response.status === 401 &&
+        canRefresh &&
+        !url.startsWith("/api/auth/") &&
+        sessionStorage.getItem("smartorder_refresh_token")
+      ) {
+        const refreshResponse = await fetch("/api/auth/refresh", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            refresh_token: sessionStorage.getItem("smartorder_refresh_token")
+          })
+        });
+        const refreshed = await refreshResponse.json().catch(() => ({}));
+        if (refreshResponse.ok) {
+          saveSession(refreshed);
+          return api(url, options, false);
+        }
+        clearSession();
+        showLogin("Phiên đăng nhập hết hạn. Vui lòng đăng nhập lại.");
+      }
       if (!response.ok) throw new Error(data.detail || `Lỗi HTTP ${response.status}`);
       return data;
+    }
+
+    function formatCurrency(value) {
+      return new Intl.NumberFormat("vi-VN", {
+        style: "currency",
+        currency: "VND",
+        maximumFractionDigits: 0
+      }).format(Number(value) || 0);
+    }
+
+    function renderChart(id, config) {
+      if (typeof Chart === "undefined") {
+        throw new Error("Không tải được thư viện vẽ biểu đồ.");
+      }
+      if (charts[id]) charts[id].destroy();
+      charts[id] = new Chart(document.getElementById(id), config);
     }
 
     function addCell(row, value) {
@@ -151,11 +308,17 @@
       try {
         const products = await api("/api/products");
         grid.replaceChildren();
+        const productFilter = document.getElementById("productFilter");
+        const predictionProduct = document.getElementById("predictionProduct");
+        productFilter.replaceChildren(new Option("Tất cả", ""));
+        predictionProduct.replaceChildren();
         if (!products.length) {
           grid.textContent = "Chưa có sản phẩm. Hãy nạp dữ liệu mẫu theo README.";
           return;
         }
         products.forEach(product => {
+          productFilter.add(new Option(product.name, product.id));
+          predictionProduct.add(new Option(product.name, product.id));
           const card = document.createElement("article");
           card.className = "product-card";
           const image = document.createElement("img");
@@ -173,7 +336,7 @@
           name.textContent = product.name;
           const price = document.createElement("div");
           price.className = "product-price";
-          price.textContent = `$${Number(product.price).toLocaleString("en-US", { minimumFractionDigits: 2 })}`;
+          price.textContent = formatCurrency(product.price);
           const button = document.createElement("button");
           button.className = "btn-buy";
           button.textContent = "Đặt mua";
@@ -189,11 +352,17 @@
 
     async function loadOrders() {
       const body = document.getElementById("ordersTableBody");
-      const params = new URLSearchParams({
-        page: String(state.page),
-        limit: "10",
-        search: document.getElementById("searchInput").value,
-        priority: document.getElementById("priorityFilter").value
+      const params = new URLSearchParams({ page: String(state.page), limit: "10" });
+      const filters = {
+        search: document.getElementById("searchInput").value.trim(),
+        priority: document.getElementById("priorityFilter").value,
+        status: document.getElementById("statusFilter").value,
+        product_id: document.getElementById("productFilter").value,
+        start_date: document.getElementById("orderStartDate").value,
+        end_date: document.getElementById("orderEndDate").value
+      };
+      Object.entries(filters).forEach(([key, value]) => {
+        if (value && value !== "All") params.set(key, value);
       });
       try {
         const result = await api(`/api/orders?${params}`);
@@ -202,7 +371,7 @@
         if (!result.data.length) {
           const row = body.insertRow();
           const cell = row.insertCell();
-          cell.colSpan = 7;
+          cell.colSpan = 8;
           cell.textContent = "Chưa có đơn hàng phù hợp.";
         }
         result.data.forEach(order => {
@@ -210,7 +379,8 @@
           addCell(row, order.order_id);
           addCell(row, order.customer_name);
           addCell(row, `${order.product} — ${order.product_description}`);
-          addCell(row, `$${Number(order.total).toLocaleString("en-US", { minimumFractionDigits: 2 })}`);
+          addCell(row, order.order_date);
+          addCell(row, formatCurrency(order.total));
           const priorityCell = row.insertCell();
           const priorityBadge = document.createElement("span");
           priorityBadge.className = `badge ${order.priority === "High" ? "badge-high" : order.priority === "Medium" ? "badge-med" : "badge-low"}`;
@@ -255,7 +425,7 @@
     function openOrderModal(product) {
       document.getElementById("modalProdId").value = product.id;
       document.getElementById("modalProdName").value = product.name;
-      document.getElementById("modalProdPrice").value = `$${Number(product.price).toFixed(2)}`;
+      document.getElementById("modalProdPrice").value = formatCurrency(product.price);
       document.getElementById("deliveryNote").value = "";
       document.getElementById("orderModal").style.display = "flex";
     }
@@ -265,11 +435,10 @@
         const result = await api(`/api/orders/${encodeURIComponent(orderId)}/status`, {
           method: "PUT",
           body: JSON.stringify({ status })
-        }, true);
-        if (result) {
-          showNotice(result.message);
-          loadOrders();
-        }
+        });
+        showNotice(result.message);
+        loadOrders();
+        loadStats();
       } catch (error) {
         showNotice(error.message, true);
       }
@@ -280,11 +449,10 @@
       try {
         const result = await api(`/api/orders/${encodeURIComponent(orderId)}`, {
           method: "DELETE"
-        }, true);
-        if (result) {
-          showNotice(result.message);
-          loadOrders();
-        }
+        });
+        showNotice(result.message);
+        loadOrders();
+        loadStats();
       } catch (error) {
         showNotice(error.message, true);
       }
@@ -292,8 +460,7 @@
 
     async function showLogs(orderId) {
       try {
-        const logs = await api(`/api/orders/${encodeURIComponent(orderId)}/logs`, {}, true);
-        if (logs === null) return;
+        const logs = await api(`/api/orders/${encodeURIComponent(orderId)}/logs`);
         const content = logs.length
           ? logs.map(log => `[${log.status}] ${log.created_at}\n${log.message}`).join("\n\n")
           : "Chưa có email log. Log được tạo cho đơn High; nếu chưa cấu hình OpenAI, lý do sẽ hiển thị tại đây.";
@@ -316,14 +483,15 @@
         const result = await api("/api/orders", {
           method: "POST",
           body: JSON.stringify(payload)
-        }, true);
-        if (!result) return;
+        });
         document.getElementById("orderModal").style.display = "none";
         document.getElementById("orderForm").reset();
-        showNotice(`Đã tạo ${result.order_id}; AI phân loại ${result.priority}.` +
+        showNotice(`Đã tạo ${result.order_id}; AI phân loại ${result.priority} ` +
+          `(${(result.confidence * 100).toFixed(1)}%). Gợi ý: ${result.recommendation}` +
           (result.email_draft === "queued" ? " Email đang được soạn nền." : ""));
         state.page = 1;
         loadOrders();
+        loadStats();
       } catch (error) {
         showNotice(error.message, true);
       }
@@ -343,6 +511,14 @@
       state.page = 1;
       loadOrders();
     });
+    ["statusFilter", "productFilter", "orderStartDate", "orderEndDate"].forEach(id => {
+      document.getElementById(id).addEventListener("change", () => {
+        state.page = 1;
+        loadOrders();
+      });
+    });
+    document.getElementById("applyStatsFilter").addEventListener("click", loadStats);
+    document.getElementById("predictionForm").addEventListener("submit", runPrediction);
     document.getElementById("prevPage").addEventListener("click", () => {
       if (state.page > 1) {
         state.page--;
@@ -356,8 +532,127 @@
       }
     });
 
-    loadProducts();
-    loadOrders();
+    document.getElementById("loginForm").addEventListener("submit", async event => {
+      event.preventDefault();
+      const message = document.getElementById("loginMessage");
+      message.textContent = "Đang đăng nhập...";
+      try {
+        const session = await api("/api/auth/login", {
+          method: "POST",
+          body: JSON.stringify({
+            email: document.getElementById("loginEmail").value.trim(),
+            password: document.getElementById("loginPassword").value
+          })
+        });
+        saveSession(session);
+        document.getElementById("loginForm").reset();
+        showApplication();
+      } catch (error) {
+        message.textContent = error.message;
+      }
+    });
+
+    document.getElementById("logoutButton").addEventListener("click", () => {
+      clearSession();
+      showLogin("Bạn đã đăng xuất.");
+    });
+
+    async function loadStats() {
+      const params = new URLSearchParams();
+      const start = document.getElementById("statsStartDate").value;
+      const end = document.getElementById("statsEndDate").value;
+      if (start) params.set("start_date", start);
+      if (end) params.set("end_date", end);
+      try {
+        const stats = await api(`/api/stats?${params}`);
+        document.getElementById("totalOrders").textContent =
+          Number(stats.total_orders).toLocaleString("vi-VN");
+        document.getElementById("totalRevenue").textContent = formatCurrency(stats.revenue);
+        renderChart("priorityChart", {
+          type: "doughnut",
+          data: {
+            labels: Object.keys(stats.priority_counts),
+            datasets: [{ data: Object.values(stats.priority_counts), backgroundColor: ["#ef4444", "#f59e0b", "#22c55e"] }]
+          },
+          options: { responsive: true, maintainAspectRatio: false }
+        });
+        renderChart("statusChart", {
+          type: "bar",
+          data: {
+            labels: Object.keys(stats.status_counts),
+            datasets: [{ label: "Số đơn", data: Object.values(stats.status_counts), backgroundColor: "#0ea5e9" }]
+          },
+          options: { responsive: true, maintainAspectRatio: false }
+        });
+        renderChart("revenueChart", {
+          type: "line",
+          data: {
+            labels: stats.revenue_by_month.map(item => item.month),
+            datasets: [{ label: "Doanh thu", data: stats.revenue_by_month.map(item => item.revenue), borderColor: "#2563eb", backgroundColor: "rgba(37, 99, 235, .15)", fill: true, tension: .25 }]
+          },
+          options: { responsive: true, maintainAspectRatio: false }
+        });
+      } catch (error) {
+        showNotice(`Không tải được thống kê: ${error.message}`, true);
+      }
+    }
+
+    async function loadModelEvaluation() {
+      try {
+        const result = await api("/api/model/evaluation");
+        document.getElementById("modelAccuracy").textContent =
+          `${(result.accuracy * 100).toFixed(1)}%`;
+        document.getElementById("modelTestSamples").textContent =
+          Number(result.test_samples).toLocaleString("vi-VN");
+        const body = document.getElementById("modelMetricsBody");
+        body.replaceChildren();
+        result.classes.forEach(item => {
+          const row = body.insertRow();
+          addCell(row, item.name);
+          addCell(row, `${(item.precision * 100).toFixed(1)}%`);
+          addCell(row, `${(item.recall * 100).toFixed(1)}%`);
+          addCell(row, `${(item.f1 * 100).toFixed(1)}%`);
+          addCell(row, item.support);
+        });
+        renderChart("modelMetricsChart", {
+          type: "bar",
+          data: {
+            labels: result.classes.map(item => item.name),
+            datasets: [
+              { label: "Precision", data: result.classes.map(item => item.precision), backgroundColor: "#0ea5e9" },
+              { label: "Recall", data: result.classes.map(item => item.recall), backgroundColor: "#22c55e" },
+              { label: "F1", data: result.classes.map(item => item.f1), backgroundColor: "#f59e0b" }
+            ]
+          },
+          options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: 0, max: 1 } } }
+        });
+      } catch (error) {
+        showNotice(`Không tải được đánh giá mô hình: ${error.message}`, true);
+      }
+    }
+
+    async function runPrediction(event) {
+      event.preventDefault();
+      const resultNode = document.getElementById("predictionResult");
+      resultNode.textContent = "Đang phân tích...";
+      try {
+        const prediction = await api("/api/model/predict", {
+          method: "POST",
+          body: JSON.stringify({
+            product_id: document.getElementById("predictionProduct").value,
+            product_description: document.getElementById("predictionDescription").value
+          })
+        });
+        resultNode.textContent =
+          `Mức ưu tiên: ${prediction.priority} · Độ tin cậy: ${(prediction.confidence * 100).toFixed(1)}%. ` +
+          `Gợi ý: ${prediction.recommendation}`;
+      } catch (error) {
+        resultNode.textContent = error.message;
+      }
+    }
+
+    if (accessToken()) showApplication();
+    else showLogin();
   </script>
 </body>
 </html>
