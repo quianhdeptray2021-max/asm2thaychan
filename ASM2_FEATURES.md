@@ -7,7 +7,7 @@
 - **Đăng nhập/quên mật khẩu:** Supabase Auth xử lý đăng nhập, xác thực phiên, làm mới token và gửi email khôi phục. Không lưu mật khẩu trong database ứng dụng; tài khoản được tạo/quản lý trong Supabase.
 - **Thống kê/biểu đồ:** tổng số đơn, doanh thu, phân bố mức ưu tiên/trạng thái và doanh thu theo tháng; lọc ngày cho thống kê.
 - **Dự đoán/đánh giá/gợi ý:** TF-IDF + Logistic Regression dự đoán High/Medium/Low; giao diện hiển thị độ tin cậy, gợi ý thao tác và metrics trên tập test.
-- **Triển khai online:** cấu hình Vercel và PostgreSQL/Supabase theo README; email khôi phục mật khẩu cần cho phép URL callback production trong Supabase Auth.
+- **Triển khai online:** cấu hình Vercel và PostgreSQL/Supabase theo README; Vercel dùng Transaction pooler cho database; email khôi phục mật khẩu cần cho phép URL callback production trong Supabase Auth.
 
 ## Mô hình học máy
 

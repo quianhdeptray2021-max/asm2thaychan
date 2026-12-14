@@ -14,7 +14,7 @@
    ```
 
 2. Tạo project Supabase. Trong Authentication, bật Email provider và tạo tài khoản đăng nhập cho người dùng. Ứng dụng không có public sign-up; tài khoản được quản lý trong Supabase.
-3. Điền `.env` với `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY` và `SUPABASE_AUTH_REDIRECT_URL`. Thêm URL reset (`http://127.0.0.1:8000/reset-password`) vào Supabase Auth → URL Configuration → Redirect URLs. Không dùng `service_role` key trong ứng dụng.
+3. Điền `.env` với `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` và `SUPABASE_AUTH_REDIRECT_URL`. Lấy publishable key trong Project Settings → API Keys; chỉ dùng key `sb_publishable_...`, không dùng secret/service-role key. Thêm URL reset (`http://127.0.0.1:8000/reset-password`) vào Supabase Auth → URL Configuration → Redirect URLs.
 4. Nạp dữ liệu mẫu: `python seed_data.py`.
 5. Chạy ứng dụng:
 
@@ -42,8 +42,8 @@ python -m unittest discover -s tests -v
 ## Triển khai Vercel + Supabase
 
 1. Push riêng thư mục project này lên một repository GitHub mới. Đặt Root Directory của Vercel tại thư mục chứa `vercel.json`.
-2. Tạo Supabase project và cấu hình `DATABASE_URL` bằng connection string PostgreSQL, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_AUTH_REDIRECT_URL`, và `OPENAI_API_KEY` nếu cần soạn email.
-3. Trong Supabase Auth → URL Configuration, đặt Site URL là URL production của ứng dụng và cho phép URL `https://<domain>/reset-password`.
+2. Tạo Supabase project. Lấy `DATABASE_URL` tại **Connect → Transaction pooler** (shared pooler, cổng `6543`) vì Vercel chạy serverless; thay phần mật khẩu mẫu bằng database password. Lấy `SUPABASE_URL` và `SUPABASE_PUBLISHABLE_KEY` trong **Project Settings → API Keys**. Đặt các giá trị này trong Vercel Environment Variables; không dùng `service_role`/secret key.
+3. Sau lần deploy đầu tiên, đặt `SUPABASE_AUTH_REDIRECT_URL=https://<domain>/reset-password` trong Vercel. Trong Supabase Auth → URL Configuration, đặt Site URL là URL production của ứng dụng và cho phép cùng URL trong Redirect URLs.
 4. Nạp dữ liệu mẫu một lần bằng `python seed_data.py` với `DATABASE_URL` production trong môi trường tin cậy. Không chạy seed script trên mỗi request.
 5. Deploy trên Vercel, kiểm tra `/api/health`, trang đăng nhập và luồng khôi phục mật khẩu. Vercel/Supabase cần tài khoản và secrets do chủ tài khoản cấu hình; không commit `.env`, connection string hoặc service-role key.
 

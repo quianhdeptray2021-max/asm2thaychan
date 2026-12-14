@@ -88,18 +88,18 @@ def supabase_auth_request(
     access_token: Optional[str] = None,
 ):
     supabase_url = os.getenv("SUPABASE_URL")
-    anon_key = os.getenv("SUPABASE_ANON_KEY")
-    if not supabase_url or not anon_key:
+    publishable_key = os.getenv("SUPABASE_PUBLISHABLE_KEY")
+    if not supabase_url or not publishable_key:
         raise HTTPException(
             status_code=503,
-            detail="Chưa cấu hình SUPABASE_URL và SUPABASE_ANON_KEY.",
+            detail="Chưa cấu hình SUPABASE_URL và SUPABASE_PUBLISHABLE_KEY.",
         )
     parsed_url = urlparse(supabase_url)
     if parsed_url.scheme not in {"https", "http"} or not parsed_url.netloc:
         raise HTTPException(status_code=503, detail="SUPABASE_URL không hợp lệ.")
 
     headers = {
-        "apikey": anon_key,
+        "apikey": publishable_key,
         "Accept": "application/json",
     }
     data = None
@@ -391,7 +391,7 @@ def health(db: Session = Depends(get_db)):
         "model_ready": MODEL_PATH.is_file(),
         "email_ready": bool(os.getenv("OPENAI_API_KEY")),
         "auth_ready": bool(
-            os.getenv("SUPABASE_URL") and os.getenv("SUPABASE_ANON_KEY")
+            os.getenv("SUPABASE_URL") and os.getenv("SUPABASE_PUBLISHABLE_KEY")
         ),
     }
 
