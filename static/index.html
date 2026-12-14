@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SmartOrder - Quản lý đơn hàng thông minh</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header>
+    <div class="logo">📦 SmartOrder</div>
+    <nav>
+      <a href="#showcase">Sản phẩm</a>
+      <a href="#orders">Đơn hàng</a>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <h1>Quản lý đơn hàng thông minh</h1>
+    <p>Đặt hàng, tự động phân loại mức ưu tiên và soạn phản hồi cho đơn khẩn cấp.</p>
+  </section>
+
+  <main class="container">
+    <div id="notice" class="notice" role="status"></div>
+    <section id="showcase">
+      <h2 class="section-title">Sản phẩm</h2>
+      <div class="product-grid" id="productGrid"></div>
+    </section>
+
+    <section id="orders">
+      <h2 class="section-title">Đơn hàng</h2>
+      <div class="controls">
+        <div class="search-box">
+          <input type="search" id="searchInput" placeholder="Tìm mã đơn hoặc tên khách hàng">
+        </div>
+        <label>
+          Mức ưu tiên:
+          <select id="priorityFilter">
+            <option value="All">Tất cả</option>
+            <option value="High">High</option>
+            <option value="Medium">Medium</option>
+            <option value="Low">Low</option>
+          </select>
+        </label>
+      </div>
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>Mã đơn</th>
+              <th>Khách hàng</th>
+              <th>Sản phẩm / mô tả</th>
+              <th>Tổng tiền</th>
+              <th>Ưu tiên (AI)</th>
+              <th>Trạng thái</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="ordersTableBody"></tbody>
+        </table>
+      </div>
+      <div class="pagination">
+        <span id="pageInfo"></span>
+        <div>
+          <button class="btn-cancel" id="prevPage">← Trước</button>
+          <button class="btn-cancel" id="nextPage">Sau →</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="modal" id="orderModal">
+    <div class="modal-content">
+      <div class="modal-header">Đặt mua sản phẩm</div>
+      <form id="orderForm">
+        <input type="hidden" id="modalProdId">
+        <div class="form-group">
+          <label for="modalProdName">Sản phẩm</label>
+          <input id="modalProdName" readonly>
+        </div>
+        <div class="form-group">
+          <label for="modalProdPrice">Đơn giá</label>
+          <input id="modalProdPrice" readonly>
+        </div>
+        <div class="form-group">
+          <label for="modalQuantity">Số lượng</label>
+          <input type="number" id="modalQuantity" min="1" max="1000" value="1" required>
+        </div>
+        <div class="form-group">
+          <label for="custName">Tên khách hàng</label>
+          <input id="custName" minlength="2" maxlength="150" required placeholder="Nhập họ và tên">
+        </div>
+        <div class="form-group">
+          <label for="deliveryNote">Ghi chú đơn hàng (để AI phân loại)</label>
+          <textarea id="deliveryNote" maxlength="1000" rows="3" placeholder="Ví dụ: Đơn hàng khẩn cấp, hàng điện tử giá trị cao dễ vỡ, cần giao hỏa tốc trong 2 giờ cho khách VIP"></textarea>
+        </div>
+        <p class="form-note">Priority do mô hình Logistic Regression + TF-IDF dự đoán.</p>
+        <div class="modal-actions">
+          <button type="button" class="btn-cancel" id="cancelOrder">Hủy</button>
+          <button type="submit" class="btn-buy">Tạo đơn hàng</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal" id="logsModal">
+    <div class="modal-content">
+      <div class="modal-header">Nhật ký email tự động</div>
+      <pre id="logsContent" class="logs-content"></pre>
+      <div class="modal-actions">
+        <button type="button" class="btn-cancel" id="closeLogs">Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const state = { page: 1, totalPages: 1 };
+    const statuses = ["Pending", "Processing", "Completed", "Cancelled"];
+    const notice = document.getElementById("notice");
+
+    function showNotice(message, isError = false) {
+      notice.textContent = message;
+      notice.className = message ? `notice ${isError ? "notice-error" : "notice-success"}` : "notice";
+    }
+
+    async function api(url, options = {}, needsKey = false) {
+      const headers = { ...(options.headers || {}) };
+      if (options.body) headers["Content-Type"] = "application/json";
+      if (needsKey) {
+        const key = window.prompt("Nhập API Key đã cấu hình trong môi trường ứng dụng:");
+        if (key === null) return null;
+        if (!key.trim()) throw new Error("API Key không được để trống.");
+        headers["X-API-Key"] = key.trim();
+      }
+      const response = await fetch(url, { ...options, headers });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || `Lỗi HTTP ${response.status}`);
+      return data;
+    }
+
+    function addCell(row, value) {
+      const cell = document.createElement("td");
+      cell.textContent = value == null ? "" : String(value);
+      row.appendChild(cell);
+      return cell;
+    }
+
+    async function loadProducts() {
+      const grid = document.getElementById("productGrid");
+      try {
+        const products = await api("/api/products");
+        grid.replaceChildren();
+        if (!products.length) {
+          grid.textContent = "Chưa có sản phẩm. Hãy nạp dữ liệu mẫu theo README.";
+          return;
+        }
+        products.forEach(product => {
+          const card = document.createElement("article");
+          card.className = "product-card";
+          const image = document.createElement("img");
+          image.className = "product-img";
+          image.src = product.image_url || "";
+          image.alt = product.name;
+          image.loading = "lazy";
+          const info = document.createElement("div");
+          info.className = "product-info";
+          const category = document.createElement("div");
+          category.className = "product-cat";
+          category.textContent = product.category || "Sản phẩm";
+          const name = document.createElement("div");
+          name.className = "product-name";
+          name.textContent = product.name;
+          const price = document.createElement("div");
+          price.className = "product-price";
+          price.textContent = `$${Number(product.price).toLocaleString("en-US", { minimumFractionDigits: 2 })}`;
+          const button = document.createElement("button");
+          button.className = "btn-buy";
+          button.textContent = "Đặt mua";
+          button.addEventListener("click", () => openOrderModal(product));
+          info.append(category, name, price, button);
+          card.append(image, info);
+          grid.appendChild(card);
+        });
+      } catch (error) {
+        showNotice(`Không tải được sản phẩm: ${error.message}`, true);
+      }
+    }
+
+    async function loadOrders() {
+      const body = document.getElementById("ordersTableBody");
+      const params = new URLSearchParams({
+        page: String(state.page),
+        limit: "10",
+        search: document.getElementById("searchInput").value,
+        priority: document.getElementById("priorityFilter").value
+      });
+      try {
+        const result = await api(`/api/orders?${params}`);
+        body.replaceChildren();
+        state.totalPages = Math.max(result.total_pages, 1);
+        if (!result.data.length) {
+          const row = body.insertRow();
+          const cell = row.insertCell();
+          cell.colSpan = 7;
+          cell.textContent = "Chưa có đơn hàng phù hợp.";
+        }
+        result.data.forEach(order => {
+          const row = body.insertRow();
+          addCell(row, order.order_id);
+          addCell(row, order.customer_name);
+          addCell(row, `${order.product} — ${order.product_description}`);
+          addCell(row, `$${Number(order.total).toLocaleString("en-US", { minimumFractionDigits: 2 })}`);
+          const priorityCell = row.insertCell();
+          const priorityBadge = document.createElement("span");
+          priorityBadge.className = `badge ${order.priority === "High" ? "badge-high" : order.priority === "Medium" ? "badge-med" : "badge-low"}`;
+          priorityBadge.textContent = order.priority;
+          priorityCell.appendChild(priorityBadge);
+
+          const statusCell = row.insertCell();
+          const select = document.createElement("select");
+          statuses.forEach(status => {
+            const option = document.createElement("option");
+            option.value = status;
+            option.textContent = status;
+            select.appendChild(option);
+          });
+          select.value = order.status;
+          statusCell.appendChild(select);
+
+          const actions = row.insertCell();
+          const save = document.createElement("button");
+          save.className = "btn-action";
+          save.textContent = "Lưu";
+          save.addEventListener("click", () => updateStatus(order.order_id, select.value));
+          const logs = document.createElement("button");
+          logs.className = "btn-action";
+          logs.textContent = "Email log";
+          logs.addEventListener("click", () => showLogs(order.order_id));
+          const remove = document.createElement("button");
+          remove.className = "btn-action btn-del";
+          remove.textContent = "Xóa";
+          remove.addEventListener("click", () => deleteOrder(order.order_id));
+          actions.append(save, logs, remove);
+        });
+        document.getElementById("pageInfo").textContent =
+          `Trang ${result.page} / ${state.totalPages} (Tổng: ${result.total} đơn)`;
+        document.getElementById("prevPage").disabled = state.page <= 1;
+        document.getElementById("nextPage").disabled = state.page >= state.totalPages;
+      } catch (error) {
+        showNotice(`Không tải được đơn hàng: ${error.message}`, true);
+      }
+    }
+
+    function openOrderModal(product) {
+      document.getElementById("modalProdId").value = product.id;
+      document.getElementById("modalProdName").value = product.name;
+      document.getElementById("modalProdPrice").value = `$${Number(product.price).toFixed(2)}`;
+      document.getElementById("deliveryNote").value = "";
+      document.getElementById("orderModal").style.display = "flex";
+    }
+
+    async function updateStatus(orderId, status) {
+      try {
+        const result = await api(`/api/orders/${encodeURIComponent(orderId)}/status`, {
+          method: "PUT",
+          body: JSON.stringify({ status })
+        }, true);
+        if (result) {
+          showNotice(result.message);
+          loadOrders();
+        }
+      } catch (error) {
+        showNotice(error.message, true);
+      }
+    }
+
+    async function deleteOrder(orderId) {
+      if (!window.confirm(`Xóa đơn ${orderId}?`)) return;
+      try {
+        const result = await api(`/api/orders/${encodeURIComponent(orderId)}`, {
+          method: "DELETE"
+        }, true);
+        if (result) {
+          showNotice(result.message);
+          loadOrders();
+        }
+      } catch (error) {
+        showNotice(error.message, true);
+      }
+    }
+
+    async function showLogs(orderId) {
+      try {
+        const logs = await api(`/api/orders/${encodeURIComponent(orderId)}/logs`, {}, true);
+        if (logs === null) return;
+        const content = logs.length
+          ? logs.map(log => `[${log.status}] ${log.created_at}\n${log.message}`).join("\n\n")
+          : "Chưa có email log. Log được tạo cho đơn High; nếu chưa cấu hình OpenAI, lý do sẽ hiển thị tại đây.";
+        document.getElementById("logsContent").textContent = content;
+        document.getElementById("logsModal").style.display = "flex";
+      } catch (error) {
+        showNotice(error.message, true);
+      }
+    }
+
+    document.getElementById("orderForm").addEventListener("submit", async event => {
+      event.preventDefault();
+      const payload = {
+        customer_name: document.getElementById("custName").value,
+        product_id: document.getElementById("modalProdId").value,
+        quantity: Number(document.getElementById("modalQuantity").value),
+        product_description: document.getElementById("deliveryNote").value
+      };
+      try {
+        const result = await api("/api/orders", {
+          method: "POST",
+          body: JSON.stringify(payload)
+        }, true);
+        if (!result) return;
+        document.getElementById("orderModal").style.display = "none";
+        document.getElementById("orderForm").reset();
+        showNotice(`Đã tạo ${result.order_id}; AI phân loại ${result.priority}.` +
+          (result.email_draft === "queued" ? " Email đang được soạn nền." : ""));
+        state.page = 1;
+        loadOrders();
+      } catch (error) {
+        showNotice(error.message, true);
+      }
+    });
+
+    document.getElementById("cancelOrder").addEventListener("click", () => {
+      document.getElementById("orderModal").style.display = "none";
+    });
+    document.getElementById("closeLogs").addEventListener("click", () => {
+      document.getElementById("logsModal").style.display = "none";
+    });
+    document.getElementById("searchInput").addEventListener("input", () => {
+      state.page = 1;
+      loadOrders();
+    });
+    document.getElementById("priorityFilter").addEventListener("change", () => {
+      state.page = 1;
+      loadOrders();
+    });
+    document.getElementById("prevPage").addEventListener("click", () => {
+      if (state.page > 1) {
+        state.page--;
+        loadOrders();
+      }
+    });
+    document.getElementById("nextPage").addEventListener("click", () => {
+      if (state.page < state.totalPages) {
+        state.page++;
+        loadOrders();
+      }
+    });
+
+    loadProducts();
+    loadOrders();
+  </script>
+</body>
+</html>
